@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIMemory — Persistent Memory for AI Apps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0D1117;
+    --surface: #161B22;
+    --border: #30363D;
+    --text: #E6EDF3;
+    --muted: #8B949E;
+    --blue: #58A6FF;
+    --green: #3FB950;
+    --orange: #F0883E;
+    --purple: #BC8CFF;
+    --red: #FF7B72;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 48px;
+    background: rgba(13,17,23,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-logo {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.1rem; font-weight: 700; color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .nav-logo span { color: var(--blue); }
+  .nav-links { display: flex; gap: 32px; align-items: center; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: .9rem; transition: color .2s; }
+  .nav-links a:hover { color: var(--text); }
+  .btn-gh {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 16px; border-radius: 6px;
+    text-decoration: none; font-size: .875rem; font-weight: 500;
+    transition: border-color .2s, background .2s;
+  }
+  .btn-gh:hover { border-color: var(--blue); background: #21262D; }
+  .btn-gh svg { width: 16px; height: 16px; fill: var(--text); }
+
+  /* HERO */
+  .hero {
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 120px 24px 80px;
+    position: relative; overflow: hidden;
+  }
+  .hero-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(88,166,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(88,166,255,0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 50%, black 40%, transparent 100%);
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(63,185,80,0.1); border: 1px solid rgba(63,185,80,0.3);
+    color: var(--green); padding: 4px 12px; border-radius: 20px;
+    font-size: .8rem; font-family: 'JetBrains Mono', monospace;
+    margin-bottom: 24px; letter-spacing: .02em;
+  }
+  .badge::before { content: '●'; font-size: .6rem; }
+  h1 {
+    font-size: clamp(2.4rem, 6vw, 4.5rem); font-weight: 600;
+    text-align: center; line-height: 1.1; margin-bottom: 20px;
+    max-width: 800px;
+  }
+  h1 em { font-style: normal; color: var(--blue); }
+  .hero-sub {
+    font-size: 1.15rem; color: var(--muted); text-align: center;
+    max-width: 560px; margin-bottom: 48px;
+  }
+  .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-bottom: 64px; }
+  .btn-primary {
+    background: var(--blue); color: #0D1117; padding: 12px 24px;
+    border-radius: 6px; font-weight: 600; text-decoration: none;
+    font-size: .95rem; transition: opacity .2s;
+  }
+  .btn-primary:hover { opacity: .85; }
+  .btn-secondary {
+    background: transparent; color: var(--text); padding: 12px 24px;
+    border-radius: 6px; border: 1px solid var(--border); text-decoration: none;
+    font-size: .95rem; transition: border-color .2s;
+  }
+  .btn-secondary:hover { border-color: var(--blue); }
+
+  /* INSTALL STRIP */
+  .install {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 20px;
+    font-family: 'JetBrains Mono', monospace; font-size: .9rem;
+    max-width: 400px;
+  }
+  .install .prompt { color: var(--green); user-select: none; }
+  .install .cmd { color: var(--text); }
+  .copy-btn {
+    margin-left: auto; background: none; border: 1px solid var(--border);
+    color: var(--muted); padding: 4px 10px; border-radius: 4px;
+    cursor: pointer; font-size: .75rem; transition: all .2s;
+    font-family: 'Inter', sans-serif;
+  }
+  .copy-btn:hover { border-color: var(--blue); color: var(--blue); }
+
+  /* LIVE DEMO */
+  .demo-section {
+    padding: 100px 24px;
+    display: flex; justify-content: center;
+  }
+  .demo-container {
+    max-width: 900px; width: 100%;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+    border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }
+  .demo-left {
+    background: #0D1117;
+    border-right: 1px solid var(--border);
+  }
+  .demo-right { background: var(--surface); }
+  .pane-header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    font-size: .8rem; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.r { background: #FF5F56; }
+  .dot.y { background: #FFBD2E; }
+  .dot.g { background: #27C93F; }
+  .pane-title { margin-left: auto; }
+
+  /* CODE EDITOR */
+  .code-area {
+    padding: 20px 16px;
+    font-family: 'JetBrains Mono', monospace; font-size: .85rem;
+    min-height: 280px; line-height: 1.7;
+  }
+  .line { display: flex; gap: 16px; }
+  .ln { color: #4D5566; user-select: none; min-width: 20px; text-align: right; }
+  .kw { color: var(--purple); }
+  .fn { color: var(--blue); }
+  .str { color: var(--orange); }
+  .cm { color: #6E7681; font-style: italic; }
+  .cls { color: var(--green); }
+  .op { color: var(--text); }
+
+  /* REPL OUTPUT */
+  .repl-area { padding: 20px 16px; font-family: 'JetBrains Mono', monospace; font-size: .85rem; min-height: 280px; }
+  .repl-line { display: flex; gap: 8px; margin-bottom: 4px; align-items: flex-start; }
+  .repl-prompt { color: var(--green); user-select: none; }
+  .repl-input { color: var(--text); }
+  .repl-output { color: var(--muted); padding-left: 16px; margin-bottom: 8px; }
+  .repl-value { color: var(--orange); }
+  .cursor { display: inline-block; width: 8px; height: 16px; background: var(--blue); animation: blink 1s step-end infinite; vertical-align: text-bottom; }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+
+  /* INTERACTIVE DEMO */
+  .demo-inputs {
+    padding: 16px; border-top: 1px solid var(--border);
+    display: flex; gap: 8px; flex-wrap: wrap;
+  }
+  .demo-input {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 10px; border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace; font-size: .8rem;
+    width: 120px; outline: none;
+  }
+  .demo-input:focus { border-color: var(--blue); }
+  .demo-run {
+    background: var(--green); color: #0D1117; border: none;
+    padding: 6px 14px; border-radius: 4px; cursor: pointer;
+    font-size: .8rem; font-weight: 600; transition: opacity .2s;
+    font-family: 'Inter', sans-serif;
+  }
+  .demo-run:hover { opacity: .85; }
+  .demo-get {
+    background: var(--blue); color: #0D1117; border: none;
+    padding: 6px 14px; border-radius: 4px; cursor: pointer;
+    font-size: .8rem; font-weight: 600; transition: opacity .2s;
+    font-family: 'Inter', sans-serif;
+  }
+  .demo-get:hover { opacity: .85; }
+
+  /* SECTION */
+  section { padding: 80px 24px; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  .section-label {
+    font-family: 'JetBrains Mono', monospace; font-size: .8rem;
+    color: var(--blue); letter-spacing: .08em; text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 600; margin-bottom: 16px; }
+  .section-sub { color: var(--muted); max-width: 560px; margin-bottom: 48px; }
+
+  /* FEATURES */
+  .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+  .feature-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 24px;
+    transition: border-color .2s, transform .2s;
+  }
+  .feature-card:hover { border-color: var(--blue); transform: translateY(-2px); }
+  .feature-icon { font-size: 1.5rem; margin-bottom: 12px; }
+  .feature-card h3 { font-size: 1rem; font-weight: 600; margin-bottom: 8px; }
+  .feature-card p { font-size: .875rem; color: var(--muted); }
+
+  /* CODE BLOCK */
+  .code-block {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; overflow: hidden; margin-top: 32px;
+  }
+  .code-block-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    font-size: .8rem; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .lang-tag {
+    background: rgba(88,166,255,0.1); color: var(--blue);
+    padding: 2px 8px; border-radius: 4px; font-size: .75rem;
+  }
+  pre {
+    padding: 24px; font-family: 'JetBrains Mono', monospace;
+    font-size: .85rem; line-height: 1.7; overflow-x: auto;
+    color: var(--text);
+  }
+
+  /* BADGES */
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 32px; }
+  .gh-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 4px; overflow: hidden; font-family: 'JetBrains Mono', monospace;
+    font-size: .75rem; text-decoration: none;
+  }
+  .badge-label { background: #4D5566; color: #fff; padding: 4px 8px; }
+  .badge-value { color: var(--text); padding: 4px 8px; }
+  .badge-value.green { color: var(--green); }
+  .badge-value.blue { color: var(--blue); }
+  .badge-value.orange { color: var(--orange); }
+
+  /* FOOTER */
+  footer {
+    border-top: 1px solid var(--border); padding: 40px 48px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 16px;
+  }
+  footer p { color: var(--muted); font-size: .875rem; }
+  footer a { color: var(--blue); text-decoration: none; }
+
+  /* RESPONSIVE */
+  @media (max-width: 700px) {
+    nav { padding: 14px 20px; }
+    .nav-links a:not(.btn-gh) { display: none; }
+    .demo-container { grid-template-columns: 1fr; }
+    .demo-left { border-right: none; border-bottom: 1px solid var(--border); }
+    footer { padding: 32px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">AI<span>Memory</span></div>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#usage">Uso</a>
+    <a href="#docs">Docs</a>
+    <a href="https://github.com" class="btn-gh">
+      <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      GitHub
+    </a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-grid"></div>
+  <div class="badge">v1.0.0 · MIT License</div>
+  <h1>Memoria persistente para<br>tus apps de <em>IA</em>, sin esfuerzo</h1>
+  <p class="hero-sub">Una librería minimalista que da a cualquier aplicación de inteligencia artificial memoria real — con solo unas líneas de Python.</p>
+  <div class="hero-actions">
+    <a href="#usage" class="btn-primary">Empezar →</a>
+    <a href="https://github.com" class="btn-secondary">Ver en GitHub</a>
+  </div>
+  <div class="install">
+    <span class="prompt">$</span>
+    <span class="cmd">pip install ai-memory</span>
+    <button class="copy-btn" onclick="navigator.clipboard.writeText('pip install ai-memory');this.textContent='✓';setTimeout(()=>this.textContent='copy',1500)">copy</button>
+  </div>
+</div>
+
+<!-- LIVE DEMO -->
+<div class="demo-section">
+  <div style="max-width:900px;width:100%">
+    <div class="section-label" style="text-align:center;margin-bottom:12px">// demo interactivo</div>
+    <h2 style="text-align:center;margin-bottom:8px">Pruébalo en vivo</h2>
+    <p style="text-align:center;color:var(--muted);margin-bottom:32px">Guarda y recupera memoria en tiempo real</p>
+    <div class="demo-container">
+      <div class="demo-left">
+        <div class="pane-header">
+          <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+          <span class="pane-title">app.py</span>
+        </div>
+        <div class="code-area">
+          <div class="line"><span class="ln">1</span><span><span class="kw">from</span> <span class="op">ai_memory</span> <span class="kw">import</span> <span class="cls">AIMemory</span></span></div>
+          <div class="line"><span class="ln">2</span><span></span></div>
+          <div class="line"><span class="ln">3</span><span><span class="cm"># Inicializar con un agente</span></span></div>
+          <div class="line"><span class="ln">4</span><span><span class="op">memory = </span><span class="cls">AIMemory</span><span class="op">(agent=</span><span class="str">"mi-asistente"</span><span class="op">)</span></span></div>
+          <div class="line"><span class="ln">5</span><span></span></div>
+          <div class="line"><span class="ln">6</span><span><span class="cm"># Guardar información</span></span></div>
+          <div class="line"><span class="ln">7</span><span><span class="op">memory.</span><span class="fn">save</span><span class="op">(</span><span class="str" id="demo-key-display">"nombre"</span><span class="op">, </span><span class="str" id="demo-val-display">"Juan"</span><span class="op">)</span></span></div>
+          <div class="line"><span class="ln">8</span><span></span></div>
+          <div class="line"><span class="ln">9</span><span><span class="cm"># Recuperar información</span></span></div>
+          <div class="line"><span class="ln">10</span><span><span class="op">memory.</span><span class="fn">get</span><span class="op">(</span><span class="str" id="demo-get-display">"nombre"</span><span class="op">)</span></span></div>
+        </div>
+        <div class="demo-inputs">
+          <input class="demo-input" id="dkey" placeholder="clave" value="nombre">
+          <input class="demo-input" id="dval" placeholder="valor" value="Juan">
+          <button class="demo-run" onclick="demoSave()">save()</button>
+          <button class="demo-get" onclick="demoGet()">get()</button>
+        </div>
+      </div>
+      <div class="demo-right">
+        <div class="pane-header">
+          <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+          <span class="pane-title">output</span>
+        </div>
+        <div class="repl-area" id="repl-output">
+          <div class="repl-line"><span class="repl-prompt">❯</span><span class="repl-input">memory.save("nombre", "Juan")</span></div>
+          <div class="repl-output">✓ <span class="repl-value">"nombre"</span> guardado</div>
+          <div class="repl-line"><span class="repl-prompt">❯</span><span class="repl-input">memory.get("nombre")</span></div>
+          <div class="repl-output repl-value">"Juan"</div>
+          <div class="repl-line"><span class="repl-prompt">❯</span><span class="cursor"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="container">
+    <div class="section-label">// características</div>
+    <h2>Todo lo que necesitas</h2>
+    <p class="section-sub">Diseñado para ser simple de usar, pero poderoso bajo el capó.</p>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">⚡</div>
+        <h3>API minimalista</h3>
+        <p>Solo <code style="color:var(--blue);font-family:JetBrains Mono,monospace">.save()</code>, <code style="color:var(--blue);font-family:JetBrains Mono,monospace">.get()</code>, <code style="color:var(--blue);font-family:JetBrains Mono,monospace">.delete()</code> y <code style="color:var(--blue);font-family:JetBrains Mono,monospace">.list()</code>. Sin boilerplate, sin configuración compleja.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔌</div>
+        <h3>Compatible con cualquier LLM</h3>
+        <p>Funciona con OpenAI, Anthropic, Mistral o cualquier modelo. Agnóstico al provider.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💾</div>
+        <h3>Backends múltiples</h3>
+        <p>SQLite para desarrollo local, Redis o PostgreSQL para producción. Cambia con una línea.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔍</div>
+        <h3>Búsqueda semántica</h3>
+        <p>Recupera memorias por significado, no solo por clave exacta. Usa embeddings opcionales.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🏷️</div>
+        <h3>Namespaces por agente</h3>
+        <p>Cada agente tiene su propio espacio aislado. Multi-tenant desde el día uno.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🕒</div>
+        <h3>TTL y expiración</h3>
+        <p>Define cuánto tiempo vive cada memoria. Ideal para contexto de sesión o datos temporales.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- USAGE -->
+<section id="usage" style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="container">
+    <div class="section-label">// ejemplos</div>
+    <h2>Empieza en 60 segundos</h2>
+    <p class="section-sub">Desde instalación hasta tu primera memoria persistente.</p>
+
+    <div class="badges">
+      <span class="gh-badge"><span class="badge-label">python</span><span class="badge-value blue">3.8+</span></span>
+      <span class="gh-badge"><span class="badge-label">license</span><span class="badge-value green">MIT</span></span>
+      <span class="gh-badge"><span class="badge-label">pypi</span><span class="badge-value orange">v1.0.0</span></span>
+      <span class="gh-badge"><span class="badge-label">tests</span><span class="badge-value green">passing</span></span>
+    </div>
+
+    <div class="code-block">
+      <div class="code-block-header">
+        <span>Instalación y uso básico</span>
+        <span class="lang-tag">python</span>
+      </div>
+      <pre><span style="color:var(--muted)"># 1. Instalar</span>
+<span style="color:var(--green)">pip install ai-memory</span>
+
+<span style="color:var(--muted)"># 2. Usar</span>
+<span style="color:var(--purple)">from</span> <span style="color:var(--text)">ai_memory</span> <span style="color:var(--purple)">import</span> <span style="color:var(--green)">AIMemory</span>
+
+<span style="color:var(--text)">memory = </span><span style="color:var(--green)">AIMemory</span><span style="color:var(--text)">(agent=</span><span style="color:var(--orange)">"asistente"</span><span style="color:var(--text)">)</span>
+
+<span style="color:var(--muted)"># Guardar</span>
+<span style="color:var(--text)">memory.</span><span style="color:var(--blue)">save</span><span style="color:var(--text)">(</span><span style="color:var(--orange)">"nombre"</span><span style="color:var(--text)">, </span><span style="color:var(--orange)">"Juan"</span><span style="color:var(--text)">)</span>
+<span style="color:var(--text)">memory.</span><span style="color:var(--blue)">save</span><span style="color:var(--text)">(</span><span style="color:var(--orange)">"ciudad"</span><span style="color:var(--text)">, </span><span style="color:var(--orange)">"Madrid"</span><span style="color:var(--text)">, ttl=</span><span style="color:var(--purple)">3600</span><span style="color:var(--text)">)</span>  <span style="color:var(--muted)"># expira en 1h</span>
+
+<span style="color:var(--muted)"># Recuperar</span>
+<span style="color:var(--text)">memory.</span><span style="color:var(--blue)">get</span><span style="color:var(--text)">(</span><span style="color:var(--orange)">"nombre"</span><span style="color:var(--text)">)      </span><span style="color:var(--muted)"># → "Juan"</span>
+<span style="color:var(--text)">memory.</span><span style="color:var(--blue)">list</span><span style="color:var(--text)">()             </span><span style="color:var(--muted)"># → ["nombre", "ciudad"]</span>
+<span style="color:var(--text)">memory.</span><span style="color:var(--blue)">delete</span><span style="color:var(--text)">(</span><span style="color:var(--orange)">"ciudad"</span><span style="color:var(--text)">)</span></pre>
+    </div>
+
+    <div class="code-block" style="margin-top:20px">
+      <div class="code-block-header">
+        <span>Con OpenAI / cualquier LLM</span>
+        <span class="lang-tag">python</span>
+      </div>
+      <pre><span style="color:var(--purple)">from</span> <span style="color:var(--text)">openai</span> <span style="color:var(--purple)">import</span> <span style="color:var(--text)">OpenAI</span>
+<span style="color:var(--purple)">from</span> <span style="color:var(--text)">ai_memory</span> <span style="color:var(--purple)">import</span> <span style="color:var(--green)">AIMemory</span>
+
+<span style="color:var(--text)">client = </span><span style="color:var(--text)">OpenAI</span><span style="color:var(--text)">()</span>
+<span style="color:var(--text)">memory = </span><span style="color:var(--green)">AIMemory</span><span style="color:var(--text)">(agent=</span><span style="color:var(--orange)">"chatbot"</span><span style="color:var(--text)">)</span>
+
+<span style="color:var(--muted)"># Recuperar contexto del usuario</span>
+<span style="color:var(--text)">user_name = memory.</span><span style="color:var(--blue)">get</span><span style="color:var(--text)">(</span><span style="color:var(--orange)">"nombre"</span><span style="color:var(--text)">)</span>
+<span style="color:var(--text)">context = </span><span style="color:var(--orange)">f"El usuario se llama {user_name}"</span> <span style="color:var(--purple)">if</span> <span style="color:var(--text)">user_name</span> <span style="color:var(--purple)">else</span> <span style="color:var(--orange)">""</span>
+
+<span style="color:var(--text)">response = client.chat.completions.</span><span style="color:var(--blue)">create</span><span style="color:var(--text)">(</span>
+    <span style="color:var(--text)">model=</span><span style="color:var(--orange)">"gpt-4o"</span><span style="color:var(--text)">,</span>
+    <span style="color:var(--text)">messages=[{</span><span style="color:var(--orange)">"role"</span><span style="color:var(--text)">: </span><span style="color:var(--orange)">"system"</span><span style="color:var(--text)">, </span><span style="color:var(--orange)">"content"</span><span style="color:var(--text)">: context}, ...]</span>
+<span style="color:var(--text)">)</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- README SECTION -->
+<section id="docs">
+  <div class="container">
+    <div class="section-label">// repositorio</div>
+    <h2>Listo para GitHub</h2>
+    <p class="section-sub">Estructura del proyecto lista para publicar como paquete open source en PyPI.</p>
+    <div class="code-block">
+      <div class="code-block-header">
+        <span>Estructura del proyecto</span>
+        <span class="lang-tag">tree</span>
+      </div>
+      <pre><span style="color:var(--blue)">ai-memory/</span>
+├── <span style="color:var(--green)">ai_memory/</span>
+│   ├── __init__.py
+│   ├── core.py          <span style="color:var(--muted)"># AIMemory class</span>
+│   ├── backends/
+│   │   ├── sqlite.py
+│   │   └── redis.py
+│   └── embeddings.py    <span style="color:var(--muted)"># búsqueda semántica</span>
+├── <span style="color:var(--green)">tests/</span>
+├── README.md
+├── pyproject.toml
+└── LICENSE</pre>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>Hecho con ♥ · <a href="https://github.com">github.com/tu-usuario/ai-memory</a></p>
+  <p style="color:var(--muted);font-size:.8rem">MIT License · Python 3.8+</p>
+</footer>
+
+<script>
+  // In-memory store for demo
+  const store = { "nombre": "Juan" };
+
+  function addReplLine(cmd, output, isValue = false) {
+    const repl = document.getElementById('repl-output');
+    // Remove cursor line
+    const cursor = repl.querySelector('.repl-line:last-child');
+    if (cursor) cursor.remove();
+
+    const cmdLine = document.createElement('div');
+    cmdLine.className = 'repl-line';
+    cmdLine.innerHTML = `<span class="repl-prompt">❯</span><span class="repl-input">${cmd}</span>`;
+    repl.appendChild(cmdLine);
+
+    const outLine = document.createElement('div');
+    outLine.className = isValue ? 'repl-output repl-value' : 'repl-output';
+    outLine.innerHTML = output;
+    repl.appendChild(outLine);
+
+    // Re-add cursor
+    const cur = document.createElement('div');
+    cur.className = 'repl-line';
+    cur.innerHTML = '<span class="repl-prompt">❯</span><span class="cursor"></span>';
+    repl.appendChild(cur);
+    repl.scrollTop = repl.scrollHeight;
+  }
+
+  function demoSave() {
+    const k = document.getElementById('dkey').value.trim() || 'clave';
+    const v = document.getElementById('dval').value.trim() || 'valor';
+    store[k] = v;
+    document.getElementById('demo-key-display').textContent = `"${k}"`;
+    document.getElementById('demo-val-display').textContent = `"${v}"`;
+    document.getElementById('demo-get-display').textContent = `"${k}"`;
+    addReplLine(`memory.save("${k}", "${v}")`, `✓ <span class="repl-value">"${k}"</span> guardado`);
+  }
+
+  function demoGet() {
+    const k = document.getElementById('dkey').value.trim() || 'clave';
+    document.getElementById('demo-get-display').textContent = `"${k}"`;
+    if (store[k] !== undefined) {
+      addReplLine(`memory.get("${k}")`, `"${store[k]}"`, true);
+    } else {
+      addReplLine(`memory.get("${k}")`, `<span style="color:var(--red)">None  # clave no encontrada</span>`);
+    }
+  }
+</script>
+</body>
+</html>
